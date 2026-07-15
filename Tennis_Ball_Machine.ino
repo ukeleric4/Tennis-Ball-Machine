@@ -6,16 +6,16 @@ const int rs = 22, en = 23, d4 = 24, d5 = 26, d6 = 28, d7 = 30;
 LiquidCrystal lcd(rs, en, d4, d5, d6, d7);
 IRrecv IR(34);
 
-const int ENA = 3, IN1 = 29, IN2 = 31, ENB = 2, IN3 = 25, IN4 = 27, ENA_transfer = 4, IN1_transfer = 35, IN2_transfer = 33;
+const int top_L_en = 36, top_R_en = 38, top_R_pwm = 3, top_L_pwm = 2;
 
 Servo pitchServo;
 Servo yawServo;
 
 int currentLine = 0;
-String modes[] = {"Sweep", "Depth", "Random", "Manual"};
+String modes[] = {"None", "Sweep", "Depth", "Random", "Manual"};
 int currentMode = 0;
 int frequency = 4;
-int topSpeed = 50;
+int topSpeed = 0;
 int bottomSpeed = 50;
 String direction[] = {"Left", "Middle", "Right"};
 int currentDirection = 0;
@@ -31,17 +31,15 @@ void setup() {
   pitchServo.attach(12);
 
     // Top shooter motor
-  pinMode(ENA, OUTPUT);
-  pinMode(IN1, OUTPUT);
-  pinMode(IN2, OUTPUT);
-    // Bottom shooter motor
-  pinMode(ENB, OUTPUT);
-  pinMode(IN3, OUTPUT);
-  pinMode(IN4, OUTPUT);
-    // Transfer motor
-  pinMode(ENA_transfer, OUTPUT);
-  pinMode(IN1_transfer, OUTPUT);
-  pinMode(IN2_transfer, OUTPUT);
+  pinMode(top_R_en, OUTPUT);
+  pinMode(top_L_en, OUTPUT);
+  pinMode(top_R_pwm, OUTPUT);
+  pinMode(top_L_pwm, OUTPUT);
+  digitalWrite(top_R_en, LOW);
+  digitalWrite(top_L_en, LOW);
+  analogWrite(top_R_pwm, 0);
+  analogWrite(top_L_pwm, 0);
+  
 
   // Screen stuff
   lcd.begin(16, 2);
@@ -63,7 +61,7 @@ void setup() {
   delay(3000);
   lcd.clear();
 
-  writeServo(pitchServo, 0);
+  writeServo(pitchServo, 45);
 }
 
 void loop() {
@@ -79,26 +77,28 @@ void loop() {
 
 void updateHardware() {
   switch (currentMode) {
-    // Sweep
+    // None
     case 0:
       break;
 
-    // Depth
+    // Sweep
     case 1:
       writeServo(yawServo, 90);
       break;
 
-    // Random
+    // Depth
     case 2:
+      break;
+    
+    // Random
+    case 3:
       break;
 
     // Manual
-    case 3:
-      //digitalWrite(IN1, HIGH);
-      //digitalWrite(IN2, LOW);
-      //digitalWrite(ENA, HIGH);
+    case 4:
+      powerTopShooter(topSpeed);
       if (currentAngle == 0) {
-        writeServo(pitchServo, 0);
+        writeServo(pitchServo, 45);
       } else if (currentAngle == 1) {
         writeServo(pitchServo, 90);
       } else {
@@ -122,57 +122,26 @@ void writeServo(Servo &servo, float angle) {
 }
 
 void powerTopShooter(int percent) {
-  percent = constrain(percent, -100, 100);
+  percent = constrain(percent, 0, 100);
 
-  if (percent > 0) {
-    digitalWrite(IN1, HIGH);
-    digitalWrite(IN2, LOW);
-  } else if (percent < 0) {
-    digitalWrite(IN1, LOW);
-    digitalWrite(IN2, HIGH);
+  if (percent <= 0) {
+    analogWrite(top_L_pwm, 0);
+    analogWrite(top_R_pwm, 0);
   } else {
-    digitalWrite(IN1, LOW);
-    digitalWrite(IN2, LOW);
+    int pwm = abs(percent) * 255 / 100;
+    digitalWrite(top_R_en, HIGH);
+    digitalWrite(top_L_en, HIGH);
+    analogWrite(top_L_pwm, pwm);
+    analogWrite(top_R_pwm, 0);
   }
-
-  int pwm = abs(percent) * 255 / 100;
-  analogWrite(ENA, pwm);
 }
 
 void powerBottomShooter(int percent) {
-  percent = constrain(percent, -100, 100);
-
-  if (percent > 0) {
-    digitalWrite(IN3, HIGH);
-    digitalWrite(IN4, LOW);
-  } else if (percent < 0) {
-    digitalWrite(IN3, LOW);
-    digitalWrite(IN4, HIGH);
-  } else {
-    digitalWrite(IN3, LOW);
-    digitalWrite(IN4, LOW);
-  }
-
-  int pwm = abs(percent) * 255 / 100;
-  analogWrite(ENB, pwm);
+  
 }
 
 void driveTransfer(int percent) {
-  percent = constrain(percent, -100, 100);
-
-  if (percent > 0) {
-    digitalWrite(IN1_transfer, HIGH);
-    digitalWrite(IN2_transfer, LOW);
-  } else if (percent < 0) {
-    digitalWrite(IN1_transfer, LOW);
-    digitalWrite(IN2_transfer, HIGH);
-  } else {
-    digitalWrite(IN1_transfer, LOW);
-    digitalWrite(IN2_transfer, LOW);
-  }
-
-  int pwm = abs(percent) * 255 / 100;
-  analogWrite(ENA_transfer, pwm);
+  
 }
 
 // ----------Main LCD Screen Updates----------
@@ -209,7 +178,7 @@ void checkIrReceiver() {
     
     switch(button) {
       case (47175):
-        if (currentMode != 3) {
+        if (currentMode != 4) {
           currentMode += 1;
         } else {
           currentMode = 0;
